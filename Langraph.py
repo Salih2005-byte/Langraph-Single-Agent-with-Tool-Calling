@@ -68,7 +68,7 @@ def support_agent_node(state: State):
         base_url="https://api.studio.nebius.ai/v1",
         api_key=os.environ.get("NEBIUS_API_KEY"),
         model="deepseek-ai/DeepSeek-V4-Pro",
-        temperature=0
+        temperature=0.5 
     )
     
     category = state["category"]
