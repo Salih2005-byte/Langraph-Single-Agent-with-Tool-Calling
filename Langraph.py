@@ -199,8 +199,8 @@ def run_test(user_message: str):
                     print(f"Mesaj İçeriği: {msg.content}")
 
 if __name__ == "__main__":
-    print("--- TEST 1: Tam isim (Ad Soyad) ---")
-    run_test("Andrew Gjertsen kişisinin faturalarını getirebilir misin?")
+    print("--- TEST 1: Tam isim (Ad Soyad) ve Kategori ---")
+    run_test("Andrew Gjertsen kişisinin Office Supplies kategorisindeki faturalarını getirebilir misin?")
     
     print("\n\n--- TEST 2: Sadece ilk isim (Ad) ---")
-    run_test("Andrew adındaki kişilerin faturalarını getirebilir misin?")
+    run_test("Andrew kişisinin Office Supplies kategorisindeki faturalarını getirebilir misin?")
