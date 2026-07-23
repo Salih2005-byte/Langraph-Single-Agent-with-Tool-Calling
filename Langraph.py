@@ -61,7 +61,7 @@ def search_invoices_db(kisi_ad_soyad: str = None, sektor_adi: str = None) -> str
         query += " AND LOWER(s.sektor_adi) LIKE LOWER(?)"
         params.append(f"%{sektor_adi}%")
         
-    query += " LIMIT 15"  # En fazla 15 kayıt getir
+    query += " LIMIT 100"  # En fazla 100 kayıt getir
     
     cursor.execute(query, params)
     rows = cursor.fetchall()
