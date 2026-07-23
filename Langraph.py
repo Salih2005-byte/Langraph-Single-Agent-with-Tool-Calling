@@ -28,11 +28,13 @@ DB_FILE = "fatura_sistemi.db"
 # İLİŞKİSEL VERİTABANI TOOL (3-Tablo JOIN)
 # ==========================================
 @tool
-def search_invoices_db(kisi_adi: str = None, sektor_adi: str = None) -> str:
-    """İlişkisel veritabanından müşteri adına ve/veya harcama sektörüne (kategorisine) göre faturaları sorgular.
+def search_invoices_db(kisi_ad_soyad: str = None, sektor_adi: str = None) -> str:
+    """İlişkisel veritabanından müşterinin tam ad-soyadına ve/veya harcama sektörüne (kategorisine) göre faturaları sorgular.
     
     Args:
-        kisi_adi: Müşterinin adı veya soyadı (Örn: 'Claire', 'Brosina', 'Ahmet')
+        kisi_ad_soyad: Müşterinin TAM Adı ve Soyadı (Örn: 'Andrew Gjertsen', 'Andrew Allen', 'Claire Gute'). 
+                       ÖNEMLİ: Veritabanında aynı ada sahip farklı soyadlı kişiler (örn. Andrew Gjertsen vs Andrew Allen) bulunduğu için,
+                       kullanıcı mesajında ad ve soyad geçiyorsa ikisi birlikte TAM AD-SOYAD olarak girilmelidir.
         sektor_adi: Harcama kategorisi / sektörü (Örn: 'Furniture', 'Office Supplies', 'Technology')
     """
     if not os.path.exists(DB_FILE):
@@ -51,27 +53,34 @@ def search_invoices_db(kisi_adi: str = None, sektor_adi: str = None) -> str:
     """
     params = []
     
-    if kisi_adi:
+    if kisi_ad_soyad:
         query += " AND LOWER(k.ad_soyad) LIKE LOWER(?)"
-        params.append(f"%{kisi_adi}%")
+        params.append(f"%{kisi_ad_soyad}%")
         
     if sektor_adi:
         query += " AND LOWER(s.sektor_adi) LIKE LOWER(?)"
         params.append(f"%{sektor_adi}%")
         
-    query += " LIMIT 10"  # En fazla 10 kayıt getir
+    query += " LIMIT 15"  # En fazla 15 kayıt getir
     
     cursor.execute(query, params)
     rows = cursor.fetchall()
     conn.close()
     
     if not rows:
-        return f"Belirtilen kriterlere (Kişi: {kisi_adi or 'Tümü'}, Sektör: {sektor_adi or 'Tümü'}) uygun fatura kaydı bulunamadı."
+        return f"Belirtilen kriterlere (Kişi: {kisi_ad_soyad or 'Tümü'}, Sektör: {sektor_adi or 'Tümü'}) uygun fatura kaydı bulunamadı."
         
+    # Veritabanında aynı isim aramasında farklı soyada sahip kaç müşteri olduğunu bulalım
+    distinct_customers = sorted(list(set(row[1] for row in rows)))
+    
     result_lines = []
+    if len(distinct_customers) > 1:
+        result_lines.append(f"ÖNEMLİ UYARI: Veritabanında '{kisi_ad_soyad}' aramasına karşılık {len(distinct_customers)} FARKLI KİŞİ (Farklı Soyadlı) bulundu: {', '.join(distinct_customers)}.")
+        result_lines.append("Lütfen bu kişilerin faturalarını birbirine karıştırmadan, her müşteriyi (Ad ve Soyadı ile) ayrı ayrı değerlendirerek yanıt ver:\n")
+
     for row in rows:
         f_id, ad_soyad, sektor, tutar, tarih = row
-        result_lines.append(f"Fatura ID: #{f_id} | Müşteri: {ad_soyad} | Kategori: {sektor} | Tutar: ${tutar:.2f} | Tarih: {tarih}")
+        result_lines.append(f"Fatura ID: #{f_id} | Müşteri (Ad Soyad): {ad_soyad} | Kategori: {sektor} | Tutar: ${tutar:.2f} | Tarih: {tarih}")
         
     return "\n".join(result_lines)
 
@@ -126,9 +135,12 @@ def support_agent_node(state: State):
     
     if category == "Fatura":
         system_prompt += (
-            "ÖNEMLİ: Müşterinin veya belirli bir kategorideki fatura detaylarını öğrenmek için `search_invoices_db` aracını kullan. "
-            "Kullanıcı mesajından kişi adını (kisi_adi) ve/veya harcama kategorisini (sektor_adi: örn. Furniture, Office Supplies, Technology) tespit edip araca ilet. "
-            "Veritabanından gelen yanıtı müşteriye anlaşılır bir biçimde sun."
+            "ÖNEMLİ: Müşterinin veya belirli bir kategorideki fatura detaylarını öğrenmek için `search_invoices_db` aracını kullan.\n"
+            "Kullanıcı mesajından müşterinin tam ad ve soyadını (kisi_ad_soyad) ve/veya harcama kategorisini (sektor_adi: örn. Furniture, Office Supplies, Technology) eksiksiz tespit edip araca ilet.\n\n"
+            "ÇOK ÖNEMLİ AD VE SOYAD KURALLARI:\n"
+            "1. Veritabanında aynı ilk ada sahip fakat soyadları farklı birden fazla müşteri bulunabilir (örneğin 'Andrew Gjertsen', 'Andrew Allen', 'Andrew Roberts').\n"
+            "2. Müşteri ismi parametresine (kisi_ad_soyad) kullanıcı mesajında soyad geçiyorsa MUTLAKA ad ve soyadı birlikte tam isim olarak ('Andrew Gjertsen' veya 'Andrew Allen') ver! Sadece ilk adı ('Andrew') parametre olarak iletme.\n"
+            "3. Eğer kullanıcı sadece ilk adı söylediyse (örneğin 'Andrew'), aracı 'Andrew' olarak çağırabilirsin ancak veritabanı çıktısında farklı soyadlara sahip kişiler geldiğinde bu kişileri TEK BİR KİŞİYMİŞ GİBİ BİRLEŞTİRME! Her bir kişiyi Ad ve Soyadıyla ayrı ayrı başlık altında göster veya kullanıcının hangi soyadlı müşteriyi sorduğunu açıkça belirt."
         )
     
     messages = [SystemMessage(content=system_prompt)] + state["messages"]
@@ -187,4 +199,8 @@ def run_test(user_message: str):
                     print(f"Mesaj İçeriği: {msg.content}")
 
 if __name__ == "__main__":
-    run_test("Claire Gute kişisinin Furniture kategorisindeki faturalarını getirebilir misin?")
+    print("--- TEST 1: Tam isim (Ad Soyad) ---")
+    run_test("Andrew Gjertsen kişisinin faturalarını getirebilir misin?")
+    
+    print("\n\n--- TEST 2: Sadece ilk isim (Ad) ---")
+    run_test("Andrew adındaki kişilerin faturalarını getirebilir misin?")
